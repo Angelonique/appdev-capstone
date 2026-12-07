@@ -72,18 +72,18 @@ The Flutter SDK was not available in the workspace, so APK generation could not 
 ```mermaid
 erDiagram
     UserProfile ||--|| AUTH_USER : belongs_to
-    Department ||--o{ Location : contains
-    Department ||--o{ UserProfile : assigns
-    Department ||--o{ Equipment : owns
-    Location ||--o{ Equipment : stores
-    AUTH_USER ||--o{ Reservation : makes
-    Equipment ||--o{ Reservation : reserved_for
+    Department ||--o{ Location : contains}
+    Department ||--o{ UserProfile : }
+    Department ||--o{ Equipment : owns}
+    Location ||--o{ Equipment : stores}
+    AUTH_USER ||--o{ Reservation : makes}
+    Equipment ||--o{ Reservation : reserved_for}
     Reservation ||--o| BorrowingTransaction : creates
-    AUTH_USER ||--o{ BorrowingTransaction : borrows
-    Equipment ||--o{ BorrowingTransaction : borrowed_as
-    Equipment ||--o{ ConditionHistory : tracks
-    AUTH_USER ||--o{ Notification : receives
-    AUTH_USER ||--o{ AuditLog : performs
+    AUTH_USER ||--o{ BorrowingTransaction : borrows}
+    Equipment ||--o{ BorrowingTransaction : borrowed_as}
+    Equipment ||--o{ ConditionHistory : tracks}
+    AUTH_USER ||--o{ Notification : receives}
+    AUTH_USER ||--o{ AuditLog : performs}
 ```
 
 ## User Accounts
