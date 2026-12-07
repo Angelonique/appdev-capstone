@@ -187,3 +187,45 @@ document.addEventListener('DOMContentLoaded', () => {
     draw();
   });
 })();
+
+// SweetAlert2 Integration (Flash Messages & Logout Confirmation)
+document.addEventListener('DOMContentLoaded', () => {
+  if (!window.Swal) return;
+
+  const alerts = document.querySelectorAll('.alert');
+  if (alerts.length > 0) {
+    const first = alerts[0];
+    const isError = first.classList.contains('error') || first.classList.contains('danger');
+    const isWarning = first.classList.contains('warning');
+    Swal.fire({
+      toast: true,
+      position: 'top-end',
+      icon: isError ? 'error' : isWarning ? 'warning' : 'success',
+      title: first.textContent.trim(),
+      showConfirmButton: false,
+      timer: 3200,
+      timerProgressBar: true,
+    });
+    alerts.forEach((el) => { el.style.display = 'none'; });
+  }
+
+  document.querySelectorAll('a[href*="logout"]').forEach((link) => {
+    link.addEventListener('click', (event) => {
+      event.preventDefault();
+      const targetUrl = link.getAttribute('href');
+      Swal.fire({
+        title: 'Sign out?',
+        text: 'Are you sure you want to log out of UniEquip?',
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonColor: '#166534',
+        cancelButtonColor: '#64748b',
+        confirmButtonText: 'Yes, sign out',
+      }).then((result) => {
+        if (result.isConfirmed && targetUrl) {
+          window.location.href = targetUrl;
+        }
+      });
+    });
+  });
+});

@@ -101,22 +101,8 @@ class _QrPageState extends State<QrPage> {
           lookingUp = false;
         });
 
-        if (!_isStaff) {
-          showEquipmentDetailSheet(
-            context,
-            item,
-            isStaff: false,
-            onReserve: () async {
-              final reserved = await showReserveSheet(context, item);
-              if (reserved == true && mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Reservation submitted for ${item['name']}')),
-                );
-                _lookupCode(item['asset_code'].toString(), force: true);
-              }
-            },
-            onTrack: widget.onTrackRequested,
-          );
+        if (_isStaff) {
+          _showCustodianScanSheet(item, foundTransaction);
         }
       } else {
         setState(() {
@@ -137,6 +123,150 @@ class _QrPageState extends State<QrPage> {
         lookingUp = false;
       });
     }
+  }
+
+  bool _isTxOverdue(Map<String, dynamic> tx) {
+    if (tx['status'] == 'overdue') return true;
+    final raw = tx['expected_return']?.toString();
+    if (raw == null || raw.isEmpty) return false;
+    final due = DateTime.tryParse(raw);
+    return due != null && due.isBefore(DateTime.now());
+  }
+
+  void _showCustodianScanSheet(
+    Map<String, dynamic> item,
+    Map<String, dynamic>? activeTx,
+  ) {
+    final isBorrowed = activeTx != null || item['status'] == 'borrowed';
+    final isOverdue = activeTx != null && _isTxOverdue(activeTx);
+    final locationName = (item['location_name'] ?? '').toString().trim();
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFCBD5E1),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          (item['name'] ?? '').toString(),
+                          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${item['asset_code']} • ${item['category']}',
+                          style: const TextStyle(color: AppTheme.textMuted),
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            const Icon(Icons.location_on_outlined, size: 16, color: AppTheme.primaryGreen),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                locationName.isNotEmpty ? locationName : 'No location assigned',
+                                style: const TextStyle(fontSize: 13, color: Color(0xFF334155)),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  StatusBadge(
+                    status: isOverdue
+                        ? 'overdue'
+                        : isBorrowed
+                            ? 'borrowed'
+                            : (item['availability'] == true
+                                ? 'available'
+                                : (item['status'] ?? 'unknown').toString()),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'Condition: ${item['condition'] ?? 'good'}',
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              ),
+              if (activeTx != null) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: isOverdue ? const Color(0xFFFEE2E2) : const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: isOverdue ? const Color(0xFFFCA5A5) : AppTheme.cardBorder,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        isOverdue ? 'Overdue Loan' : 'Currently Borrowed',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: isOverdue ? const Color(0xFFB91C1C) : const Color(0xFF0F172A),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Issued: ${formatDisplayDate(activeTx['issuance_date']?.toString())}  •  Due: ${formatDisplayDate(activeTx['expected_return']?.toString())}',
+                        style: const TextStyle(fontSize: 13, color: Color(0xFF334155)),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  onPressed: () async {
+                    Navigator.pop(sheetContext);
+                    final ok = await showReturnSheet(context, activeTx);
+                    if (ok == true) _lookupCode(item['asset_code'].toString(), force: true);
+                  },
+                  icon: const Icon(Icons.assignment_return_outlined),
+                  label: const Text('Process Return'),
+                ),
+              ] else ...[
+                const SizedBox(height: 16),
+                OutlinedButton(
+                  onPressed: () => Navigator.pop(sheetContext),
+                  child: const Text('Close'),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override

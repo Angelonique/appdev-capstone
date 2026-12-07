@@ -37,24 +37,24 @@ class _ShellPageState extends State<ShellPage> {
         ? [
             EquipmentPage(onTrackRequested: _goToTracking),
             const ReservationHistoryPage(),
-            QrPage(role: role, onTrackRequested: _goToTracking),
           ]
         : [
             const CustodianPage(),
             EquipmentPage(role: role),
             const ReservationHistoryPage(),
+            QrPage(role: role),
           ];
 
     final labels = isBorrower
         ? const [
             NavigationDestination(icon: Icon(Icons.inventory_2_outlined), label: 'Equipment'),
             NavigationDestination(icon: Icon(Icons.track_changes_outlined), label: 'My Bookings'),
-            NavigationDestination(icon: Icon(Icons.qr_code_scanner), label: 'Scan'),
           ]
         : const [
             NavigationDestination(icon: Icon(Icons.assignment_outlined), label: 'Operations'),
             NavigationDestination(icon: Icon(Icons.inventory_2_outlined), label: 'Equipment'),
             NavigationDestination(icon: Icon(Icons.history), label: 'History'),
+            NavigationDestination(icon: Icon(Icons.qr_code_scanner), label: 'Scan'),
           ];
 
     final roleLabel = role.isEmpty ? 'Borrower' : '${role[0].toUpperCase()}${role.substring(1)}';
