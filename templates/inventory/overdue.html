@@ -1,0 +1,42 @@
+{% extends "inventory/base.html" %}
+{% block content %}
+<div class="page-actions module-actions">
+  <div><h1>Overdue Escalations</h1><p>Loans past their expected return date requiring immediate follow-up.</p></div>
+  <div class="desk-tabs">
+    <span class="desk-tab active" style="background:#b91c1c;border-color:#b91c1c;">
+      <i data-lucide="triangle-alert"></i><span>Overdue Loans</span><b>{{ records|length }}</b>
+    </span>
+  </div>
+</div>
+
+<section class="panel table-panel">
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Transaction</th><th>Borrower</th><th>Equipment</th><th>Due Date</th><th>Overdue By</th><th>Resolve &amp; Return</th></tr></thead>
+      <tbody>
+        {% for tx in records %}
+        <tr>
+          <td><span class="asset-pill">TX-{{ tx.pk }}</span></td>
+          <td><div class="person"><span>{{ tx.borrower.username|slice:":2"|upper }}</span><div><strong>{{ tx.borrower.get_full_name|default:tx.borrower.username }}</strong><br><small>{{ tx.borrower.email|default:"No email" }}</small></div></div></td>
+          <td><strong>{{ tx.equipment.name }}</strong><br><span>{{ tx.equipment.asset_code }}</span></td>
+          <td>{{ tx.expected_return|date:"M d, Y" }}</td>
+          <td><span class="status overdue">{{ tx.expected_return|timesince }}</span></td>
+          <td>
+            <form method="post" action="{% url 'return_transaction' tx.pk %}" class="table-inline-form">
+              {% csrf_token %}
+              <select name="returned_condition">
+                {% for key, label in condition_choices %}<option value="{{ key }}" {% if tx.equipment.condition == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+              </select>
+              <input type="text" name="remarks" placeholder="Remarks...">
+              <button type="submit" class="primary-btn"><i data-lucide="check-circle-2"></i><span>Return</span></button>
+            </form>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="empty-row"><i data-lucide="shield-check"></i><strong>Zero overdue equipment</strong><span>All borrowed items are currently within their return schedule.</span></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

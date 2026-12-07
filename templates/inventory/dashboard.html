@@ -1,0 +1,77 @@
+{% extends "inventory/base.html" %}
+{% block content %}
+<div class="page-actions">
+  <div><h1>Good morning, {{ request.user.first_name|default:request.user.username }}</h1><p>Here is what is happening across your equipment inventory today.</p></div>
+  <div class="clock-calendar-widget" aria-label="Current date and time">
+    <div class="calendar-tile">
+      <span class="cal-month" id="calMonth">{% now "M" %}</span>
+      <strong class="cal-day" id="calDay">{% now "d" %}</strong>
+    </div>
+    <div class="digital-clock-box">
+      <span class="clock-weekday" id="clockWeekday">{% now "l, M d, Y" %}</span>
+      <strong class="digital-time" id="digitalClock">--:--:--</strong>
+    </div>
+  </div>
+</div>
+<script>
+  (function () {
+    const clockEl = document.getElementById('digitalClock');
+    const dayEl = document.getElementById('calDay');
+    const monthEl = document.getElementById('calMonth');
+    const weekEl = document.getElementById('clockWeekday');
+    if (!clockEl) return;
+    const tick = () => {
+      const now = new Date();
+      clockEl.textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      if (monthEl) monthEl.textContent = now.toLocaleString([], { month: 'short' }).toUpperCase();
+      if (dayEl) dayEl.textContent = String(now.getDate()).padStart(2, '0');
+      if (weekEl) weekEl.textContent = now.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
+    };
+    tick();
+    setInterval(tick, 1000);
+  })();
+</script>
+
+<section class="stats-grid">
+  <article class="stat-card"><div class="stat-icon green"><i data-lucide="boxes"></i></div><div><span>Total Equipment</span><strong>{{ equipment_count }}</strong><small>Registered inventory</small></div></article>
+  <article class="stat-card"><div class="stat-icon blue"><i data-lucide="circle-check"></i></div><div><span>Available</span><strong>{{ available_count }}</strong><small>Ready for reservation</small></div></article>
+  <article class="stat-card"><div class="stat-icon amber"><i data-lucide="handshake"></i></div><div><span>Currently Borrowed</span><strong>{{ borrowed_count }}</strong><small>Active loans</small></div></article>
+  <article class="stat-card"><div class="stat-icon violet"><i data-lucide="calendar-clock"></i></div><div><span>Pending Reservations</span><strong>{{ pending_count }}</strong><small>Needs review</small></div></article>
+  <article class="stat-card"><div class="stat-icon red"><i data-lucide="triangle-alert"></i></div><div><span>Overdue</span><strong>{{ overdue_count }}</strong><small>Requires follow-up</small></div></article>
+  <article class="stat-card"><div class="stat-icon gray"><i data-lucide="wrench"></i></div><div><span>Under Maintenance</span><strong>{{ maintenance_count }}</strong><small>Service records</small></div></article>
+</section>
+
+<section class="dashboard-grid">
+  <article class="panel borrowing-panel">
+    <div class="panel-header"><div><h2>Borrowing Trends</h2><p>Issued and returned equipment</p></div><select id="borrowingTrendRange"><option value="six_months">Last 6 months</option><option value="this_year">This year</option></select></div>
+    <div class="chart-wrap"><canvas id="borrowingChart"></canvas></div>
+    {{ borrowing_trends|json_script:"borrowing-trends-data" }}
+  </article>
+  <article class="panel category-panel">
+    <div class="panel-header"><div><h2>Equipment by Category</h2><p>Distribution of total inventory</p></div><button class="icon-btn js-action" data-action="Category options"><i data-lucide="ellipsis"></i></button></div>
+    <div class="chart-wrap doughnut-wrap"><canvas id="categoryChart" data-category-counts="{% for item in category_counts %}{{ item.category }}:{{ item.total }}{% if not forloop.last %},{% endif %}{% endfor %}"></canvas><div class="doughnut-total"><strong>{{ equipment_count }}</strong><span>Total units</span></div></div>
+    <div class="chart-legend">
+      {% for item in category_counts|slice:":4" %}<span><i class="dot {% cycle 'laboratory' 'electronics' 'multimedia' 'others' %}"></i>{{ item.category|default:"Uncategorized" }} <b>{{ item.total }}</b></span>{% empty %}<span><i class="dot others"></i>No categories <b>0</b></span>{% endfor %}
+    </div>
+  </article>
+</section>
+
+<section class="dashboard-grid lower-grid">
+  <article class="panel pending-panel">
+    <div class="panel-header"><div><h2>Pending Actions</h2><p>Items that need your attention</p></div><a href="{% url 'reservations' %}">View all <i data-lucide="arrow-right"></i></a></div>
+    <div class="action-list">
+      <a href="{% url 'reservations' %}?status=pending" class="action-item"><div class="action-icon amber"><i data-lucide="calendar-clock"></i></div><div><strong>{{ pending_reservation_count }} reservation{{ pending_reservation_count|pluralize }} awaiting approval</strong><span>Open pending requests</span></div><i data-lucide="chevron-right"></i></a>
+      <a href="{% url 'issuance' %}" class="action-item"><div class="action-icon blue"><i data-lucide="package-check"></i></div><div><strong>{{ scheduled_release_count }} equipment scheduled for release</strong><span>Approved reservations ready for issuance</span></div><i data-lucide="chevron-right"></i></a>
+      <a href="{% url 'issuance' %}?view=returns" class="action-item"><div class="action-icon green"><i data-lucide="undo-2"></i></div><div><strong>{{ returns_today_count }} return{{ returns_today_count|pluralize }} expected today</strong><span>View transactions due today</span></div><i data-lucide="chevron-right"></i></a>
+      <a href="{% url 'overdue' %}" class="action-item"><div class="action-icon red"><i data-lucide="triangle-alert"></i></div><div><strong>{{ overdue_count }} overdue equipment</strong><span>View overdue transactions</span></div><i data-lucide="chevron-right"></i></a>
+    </div>
+  </article>
+
+  <article class="panel activity-panel">
+    <div class="panel-header"><div><h2>Recent Activity</h2><p>Latest system updates</p></div><button class="icon-btn js-action" data-action="Activity options"><i data-lucide="ellipsis"></i></button></div>
+    <div class="timeline">
+      {% for item in recent_audit %}<div class="timeline-item"><span class="timeline-icon green"><i data-lucide="activity"></i></span><div><strong>{{ item.action }}</strong><p>{{ item.description|default:item.module }}</p><span>{{ item.timestamp|timesince }} ago</span></div></div>{% empty %}<div class="timeline-item"><span class="timeline-icon green"><i data-lucide="inbox"></i></span><div><strong>No recent activity</strong><p>New system actions will appear here.</p><span>Ready</span></div></div>{% endfor %}
+    </div>
+  </article>
+</section>
+{% endblock %}

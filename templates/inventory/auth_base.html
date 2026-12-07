@@ -1,0 +1,6 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>{{ page_title|default:"UniEquip" }}</title><script>if (window.innerWidth <= 768 && !location.search.includes('desktop=1')) { location.replace('{% url "mobile_download" %}'); }</script><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet"><script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script><link rel="stylesheet" href="{% static 'css/app.css' %}"></head>
+<body class="auth-body">{% block content %}{% endblock %}<script src="{% static 'js/app.js' %}"></script></body>
+</html>

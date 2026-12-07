@@ -1,0 +1,46 @@
+{% extends "inventory/base.html" %}
+{% block content %}
+<div class="page-actions module-actions">
+  <div><h1>Reservations</h1><p>Review, approve, and track equipment reservation requests.</p></div>
+  <div class="desk-tabs">
+    <a class="desk-tab {% if not status %}active{% endif %}" href="{% url 'reservations' %}"><span>All</span><b>{{ total_count }}</b></a>
+    <a class="desk-tab {% if status == 'pending' %}active{% endif %}" href="{% url 'reservations' %}?status=pending"><span>Pending</span><b>{{ pending_count }}</b></a>
+    <a class="desk-tab {% if status == 'approved' %}active{% endif %}" href="{% url 'reservations' %}?status=approved"><span>Approved</span><b>{{ approved_count }}</b></a>
+    <a class="desk-tab {% if status == 'completed' %}active{% endif %}" href="{% url 'reservations' %}?status=completed"><span>Completed</span><b>{{ completed_count }}</b></a>
+  </div>
+</div>
+
+{% if messages %}
+<div class="desk-alerts">{% for message in messages %}<div class="alert {{ message.tags }}">{{ message }}</div>{% endfor %}</div>
+{% endif %}
+
+<section class="panel table-panel">
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>ID</th><th>Borrower</th><th>Equipment</th><th>Purpose</th><th>Borrowing Period</th><th>Status</th><th>Action</th></tr></thead>
+      <tbody>
+        {% for item in records %}
+        <tr>
+          <td><span class="asset-pill">RSV-{{ item.pk }}</span></td>
+          <td><div class="person"><span>{{ item.borrower.username|slice:":2"|upper }}</span><div><strong>{{ item.borrower.get_full_name|default:item.borrower.username }}</strong></div></div></td>
+          <td><strong>{{ item.equipment.name }}</strong><br><span>{{ item.equipment.asset_code }}</span></td>
+          <td>{{ item.purpose|truncatechars:50 }}</td>
+          <td>{{ item.start_date|date:"M d" }} → {{ item.expected_return|date:"M d, Y" }}</td>
+          <td><span class="status {{ item.status }}">{{ item.get_status_display }}</span></td>
+          <td>
+            {% if item.status == 'pending' and request.user.profile.role != 'borrower' %}
+            <div class="table-inline-actions">
+              <form method="post" action="{% url 'reservation_action' item.pk 'approve' %}">{% csrf_token %}<button type="submit" class="action-approve" title="Approve"><i data-lucide="check"></i></button></form>
+              <form method="post" action="{% url 'reservation_action' item.pk 'reject' %}">{% csrf_token %}<button type="submit" class="action-reject" title="Reject"><i data-lucide="x"></i></button></form>
+            </div>
+            {% else %}—{% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="empty-row"><i data-lucide="calendar-x"></i><strong>No reservations found</strong><span>Reservation requests will appear here once submitted.</span></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

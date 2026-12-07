@@ -1,0 +1,49 @@
+{% extends "inventory/base.html" %}
+{% block content %}
+<div class="page-actions module-actions">
+  <div><h1>Equipment Inventory</h1><p>Browse, filter, and manage university equipment assets.</p></div>
+  <div class="desk-tabs">
+    {% if request.user.profile.role != 'borrower' %}
+    <a class="desk-tab" href="{% url 'inventory_export' %}"><i data-lucide="download"></i><span>Export CSV</span></a>
+    <a class="desk-tab active" href="{% url 'equipment_add' %}"><i data-lucide="plus"></i><span>Add Equipment</span></a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="page-actions" style="margin-bottom:14px;">
+  <div class="desk-tabs">
+    <a class="desk-tab {% if not status %}active{% endif %}" href="{% url 'inventory' %}"><span>All</span><b>{{ total_count }}</b></a>
+    <a class="desk-tab {% if status == 'available' %}active{% endif %}" href="{% url 'inventory' %}?status=available"><span>Available</span><b>{{ available_count }}</b></a>
+    <a class="desk-tab {% if status == 'borrowed' %}active{% endif %}" href="{% url 'inventory' %}?status=borrowed"><span>Borrowed</span><b>{{ borrowed_count }}</b></a>
+    <a class="desk-tab {% if status == 'maintenance' %}active{% endif %}" href="{% url 'inventory' %}?status=maintenance"><span>Maintenance</span><b>{{ maintenance_count }}</b></a>
+  </div>
+  <form method="get" class="table-inline-form">
+    {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+    <input type="search" name="q" value="{{ request.GET.q }}" placeholder="Search name, code, serial...">
+    <button type="submit" class="primary-btn"><i data-lucide="search"></i><span>Search</span></button>
+  </form>
+</div>
+
+<section class="panel table-panel">
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Asset Code</th><th>Equipment</th><th>Category</th><th>Location</th><th>Condition</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        {% for item in records %}
+        <tr>
+          <td><span class="asset-pill">{{ item.asset_code }}</span></td>
+          <td><div class="table-identity"><span class="equipment-thumb"><i data-lucide="package"></i></span><div><strong>{{ item.name }}</strong><span>{{ item.model|default:"No model" }}</span></div></div></td>
+          <td>{{ item.category }}</td>
+          <td>{{ item.location|default:"Not assigned" }}</td>
+          <td><span class="condition {{ item.condition }}">{{ item.get_condition_display }}</span></td>
+          <td><span class="status {{ item.status }}">{{ item.get_status_display }}</span></td>
+          <td><a class="row-menu" href="{% url 'equipment_detail' item.pk %}" title="View details"><i data-lucide="ellipsis"></i></a></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="empty-row"><i data-lucide="inbox"></i><strong>No equipment found</strong><span>Try adjusting your search or status filter.</span></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

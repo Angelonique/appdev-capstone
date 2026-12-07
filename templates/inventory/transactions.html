@@ -1,0 +1,39 @@
+{% extends "inventory/base.html" %}
+{% block content %}
+<div class="page-actions module-actions">
+  <div>
+    <h1>{% if request.user.profile.role == 'borrower' %}My Borrowing History{% else %}Borrowing Transactions{% endif %}</h1>
+    <p>Track equipment issuance, due dates, and return history.</p>
+  </div>
+  <div class="desk-tabs">
+    <a class="desk-tab {% if not status %}active{% endif %}" href="{% url 'transactions' %}"><span>All</span><b>{{ total_count }}</b></a>
+    <a class="desk-tab {% if status == 'issued' %}active{% endif %}" href="{% url 'transactions' %}?status=issued"><span>Issued</span><b>{{ issued_count }}</b></a>
+    <a class="desk-tab {% if status == 'overdue' %}active{% endif %}" href="{% url 'transactions' %}?status=overdue"><span>Overdue</span><b>{{ overdue_count }}</b></a>
+    <a class="desk-tab {% if status == 'returned' %}active{% endif %}" href="{% url 'transactions' %}?status=returned"><span>Returned</span><b>{{ returned_count }}</b></a>
+  </div>
+</div>
+
+<section class="panel table-panel">
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>ID</th><th>Borrower</th><th>Equipment</th><th>Issued</th><th>Due Date</th><th>Returned</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        {% for tx in records %}
+        <tr>
+          <td><span class="asset-pill">TX-{{ tx.pk }}</span></td>
+          <td><div class="person"><span>{{ tx.borrower.username|slice:":2"|upper }}</span><div><strong>{{ tx.borrower.get_full_name|default:tx.borrower.username }}</strong></div></div></td>
+          <td><strong>{{ tx.equipment.name }}</strong><br><span>{{ tx.equipment.asset_code }} · {{ tx.equipment.category }}</span></td>
+          <td>{{ tx.issuance_date|date:"M d, Y" }}</td>
+          <td>{{ tx.expected_return|date:"M d, Y" }}</td>
+          <td>{% if tx.actual_return %}{{ tx.actual_return|date:"M d, Y" }}{% else %}—{% endif %}</td>
+          <td><span class="status {{ tx.status }}">{{ tx.get_status_display }}</span></td>
+          <td>{% if request.user.profile.role != 'borrower' and tx.status in 'issued,overdue' %}<a class="secondary-btn" href="{% url 'issuance' %}?view=returns" style="padding:6px 10px;font-size:12px;">Return</a>{% endif %}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" class="empty-row"><i data-lucide="inbox"></i><strong>No borrowing transactions found</strong><span>Issued and returned equipment records will appear here.</span></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

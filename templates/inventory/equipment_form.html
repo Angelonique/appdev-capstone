@@ -1,0 +1,63 @@
+{% extends "inventory/base.html" %}
+{% block content %}
+<div class="page-actions module-actions">
+  <div><h1>{{ page_title }}</h1><p>Register or update university equipment with asset tracking details.</p></div>
+  <a class="secondary-btn" href="{% url 'inventory' %}"><i data-lucide="arrow-left"></i><span>Back to Inventory</span></a>
+</div>
+
+{% if messages %}
+<div class="desk-alerts">{% for message in messages %}<div class="alert {{ message.tags }}">{{ message }}</div>{% endfor %}</div>
+{% endif %}
+
+<form class="equipment-studio" method="post">
+  {% csrf_token %}
+  <div class="studio-main">
+    <section class="panel studio-card">
+      <div class="studio-head"><span class="asset-pill">Step 1</span><h2>Basic Information</h2></div>
+      <div class="form-grid">
+        <label><span>Asset Code *</span><input name="asset_code" value="{{ equipment.asset_code|default:'' }}" placeholder="e.g. EQ-2026-001" required></label>
+        <label><span>Equipment Name *</span><input name="name" value="{{ equipment.name|default:'' }}" placeholder="e.g. Digital Microscope" required></label>
+        <label><span>Category *</span><input name="category" value="{{ equipment.category|default:'' }}" placeholder="e.g. Laboratory" required></label>
+        <label><span>Serial Number</span><input name="serial_number" value="{{ equipment.serial_number|default:'' }}" placeholder="Manufacturer serial"></label>
+      </div>
+    </section>
+
+    <section class="panel studio-card">
+      <div class="studio-head"><span class="asset-pill">Step 2</span><h2>Product &amp; Location Details</h2></div>
+      <div class="form-grid">
+        <label><span>Location</span><input name="location" value="{{ equipment.location.name|default:'' }}" placeholder="Enter storage location"></label>
+        <label><span>Model</span><input name="model" value="{{ equipment.model|default:'' }}" placeholder="Model number or name"></label>
+        <label><span>Condition</span>
+          <select name="condition">
+            <option value="excellent" {% if equipment.condition == 'excellent' %}selected{% endif %}>Excellent</option>
+            <option value="good" {% if equipment.condition == 'good' or not equipment %}selected{% endif %}>Good</option>
+            <option value="fair" {% if equipment.condition == 'fair' %}selected{% endif %}>Fair</option>
+            <option value="damaged" {% if equipment.condition == 'damaged' %}selected{% endif %}>Damaged</option>
+            <option value="maintenance" {% if equipment.condition == 'maintenance' %}selected{% endif %}>Under Maintenance</option>
+          </select>
+        </label>
+        <label><span>Availability Status</span>
+          <select name="status">
+            <option value="available" {% if equipment.status == 'available' or not equipment %}selected{% endif %}>Available</option>
+            <option value="reserved" {% if equipment.status == 'reserved' %}selected{% endif %}>Reserved</option>
+            <option value="borrowed" {% if equipment.status == 'borrowed' %}selected{% endif %}>Borrowed</option>
+            <option value="maintenance" {% if equipment.status == 'maintenance' %}selected{% endif %}>Under Maintenance</option>
+            <option value="inactive" {% if equipment.status == 'inactive' %}selected{% endif %}>Inactive</option>
+          </select>
+        </label>
+      </div>
+    </section>
+  </div>
+
+  <aside class="studio-side">
+    <section class="panel studio-card">
+      <div class="studio-head"><span class="asset-pill">Step 3</span><h2>Notes &amp; Publish</h2></div>
+      <label><span>Description</span><textarea name="description" rows="5" placeholder="Accessories, handling instructions, or specs...">{{ equipment.description|default:'' }}</textarea></label>
+      <div class="studio-actions">
+        <button class="primary-btn" type="submit" style="width:100%;justify-content:center;"><i data-lucide="save"></i><span>{% if equipment %}Save Changes{% else %}Save Equipment{% endif %}</span></button>
+        <a class="secondary-btn" href="{% url 'inventory' %}" style="width:100%;justify-content:center;">Cancel</a>
+      </div>
+    </section>
+  </aside>
+</form>
+{% endblock %}

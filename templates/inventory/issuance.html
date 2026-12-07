@@ -1,0 +1,71 @@
+{% extends "inventory/base.html" %}
+{% block content %}
+<div class="page-actions module-actions">
+  <div><h1>Issuance &amp; Returns Desk</h1><p>Dispatch approved reservations and verify returned equipment condition.</p></div>
+  <div class="desk-tabs">
+    <a class="desk-tab {% if view_mode != 'returns' %}active{% endif %}" href="{% url 'issuance' %}"><i data-lucide="package-check"></i><span>Ready to Issue</span><b>{{ approved_reservations|length }}</b></a>
+    <a class="desk-tab {% if view_mode == 'returns' %}active{% endif %}" href="{% url 'issuance' %}?view=returns"><i data-lucide="undo-2"></i><span>Active &amp; Overdue Returns</span><b>{{ active_transactions|length }}</b></a>
+  </div>
+</div>
+
+{% if messages %}
+<div class="desk-alerts">{% for message in messages %}<div class="alert {{ message.tags }}">{{ message }}</div>{% endfor %}</div>
+{% endif %}
+
+<section class="panel table-panel">
+  <div class="table-wrap">
+    {% if view_mode != 'returns' %}
+    <table>
+      <thead><tr><th>Reservation</th><th>Borrower</th><th>Equipment</th><th>Period</th><th>Initial Condition &amp; Dispatch</th></tr></thead>
+      <tbody>
+        {% for item in approved_reservations %}
+        <tr>
+          <td><span class="asset-pill">RSV-{{ item.pk }}</span></td>
+          <td><div class="person"><span>{{ item.borrower.username|slice:":2"|upper }}</span><div><strong>{{ item.borrower.get_full_name|default:item.borrower.username }}</strong></div></div></td>
+          <td><strong>{{ item.equipment.name }}</strong><br><span>{{ item.equipment.asset_code }} · {{ item.equipment.category }}</span></td>
+          <td>{{ item.start_date|date:"M d" }} → {{ item.expected_return|date:"M d, Y" }}</td>
+          <td>
+            <form method="post" action="{% url 'issue_reservation' item.pk %}" class="table-inline-form">
+              {% csrf_token %}
+              <select name="initial_condition">
+                {% for key, label in condition_choices %}<option value="{{ key }}" {% if item.equipment.condition == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+              </select>
+              <button type="submit" class="primary-btn"><i data-lucide="send"></i><span>Issue</span></button>
+            </form>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="empty-row"><i data-lucide="inbox"></i><strong>No approved reservations awaiting issuance</strong><span>Approved reservations will appear here ready for dispatch.</span></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <table>
+      <thead><tr><th>Transaction</th><th>Borrower</th><th>Equipment</th><th>Due Date</th><th>Return &amp; Condition Verification</th></tr></thead>
+      <tbody>
+        {% for tx in active_transactions %}
+        <tr>
+          <td><span class="asset-pill">TX-{{ tx.pk }}</span></td>
+          <td><div class="person"><span>{{ tx.borrower.username|slice:":2"|upper }}</span><div><strong>{{ tx.borrower.get_full_name|default:tx.borrower.username }}</strong></div></div></td>
+          <td><strong>{{ tx.equipment.name }}</strong><br><span>{{ tx.equipment.asset_code }} · <span class="status {{ tx.status }}">{{ tx.get_status_display }}</span></span></td>
+          <td>{{ tx.expected_return|date:"M d, Y" }}</td>
+          <td>
+            <form method="post" action="{% url 'return_transaction' tx.pk %}" class="table-inline-form">
+              {% csrf_token %}
+              <select name="returned_condition">
+                {% for key, label in condition_choices %}<option value="{{ key }}" {% if tx.equipment.condition == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+              </select>
+              <input type="text" name="remarks" placeholder="Remarks...">
+              <button type="submit" class="primary-btn"><i data-lucide="check-circle-2"></i><span>Return</span></button>
+            </form>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="empty-row"><i data-lucide="check-circle"></i><strong>No active or overdue loans</strong><span>All issued equipment has been returned.</span></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
