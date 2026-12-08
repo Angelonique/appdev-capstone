@@ -1,4 +1,5 @@
 import csv
+from datetime import datetime
 from io import BytesIO
 
 import qrcode
@@ -544,3 +545,96 @@ def settings_page(request):
         messages.success(request, 'System settings saved successfully.')
         return redirect('settings')
     return module_page(request, 'Settings', 'settings')
+
+
+def forgot_password_view(request):
+    import random
+    from django.conf import settings
+    from django.core.mail import send_mail
+    from .models import PasswordResetCode
+
+    if request.user.is_authenticated:
+        return redirect_role_home(request.user)
+
+    step = 'email'
+    email = ''
+    code = ''
+    locked = False
+
+    if request.method == 'POST':
+        action_step = request.POST.get('step', 'email')
+        email = request.POST.get('email', '').strip()
+
+        if action_step == 'email':
+            user = User.objects.filter(email__iexact=email, is_active=True).first()
+            if not user:
+                messages.error(request, 'No active account found with that email.')
+            else:
+                PasswordResetCode.objects.filter(user=user, is_active=True).update(is_active=False)
+                generated = f'{random.randint(0, 999999):06d}'
+                PasswordResetCode.objects.create(user=user, code=generated)
+                send_mail(
+                    'UniEquip Password Reset Code',
+                    f'Your UniEquip password reset code is: {generated}',
+                    getattr(settings, 'DEFAULT_FROM_EMAIL', 'noreply@uniequip.local'),
+                    [user.email],
+                    fail_silently=True,
+                )
+                messages.success(request, 'Verification code sent to your email.')
+                step = 'verify'
+
+        elif action_step == 'verify':
+            code = request.POST.get('code', '').strip()
+            user = User.objects.filter(email__iexact=email, is_active=True).first()
+            reset_obj = PasswordResetCode.objects.filter(user=user, is_active=True).order_by('-created_at').first() if user else None
+            if not reset_obj:
+                messages.error(request, 'No active code. Please send a new code to your email.')
+                step = 'verify'
+                locked = True
+            elif reset_obj.code != code:
+                reset_obj.attempts += 1
+                if reset_obj.attempts >= 3:
+                    reset_obj.is_active = False
+                    reset_obj.save(update_fields=['attempts', 'is_active'])
+                    messages.error(request, '3 wrong attempts. This code is now disabled. Please send a new code to your email.')
+                    locked = True
+                else:
+                    reset_obj.save(update_fields=['attempts'])
+                    messages.error(request, f'Code does not match. {3 - reset_obj.attempts} attempt(s) remaining.')
+                step = 'verify'
+            else:
+                messages.success(request, 'Code verified. Enter your new password.')
+                step = 'reset'
+
+        elif action_step == 'reset':
+            code = request.POST.get('code', '').strip()
+            new_password = request.POST.get('new_password', '')
+            confirm_password = request.POST.get('confirm_password', '')
+            user = User.objects.filter(email__iexact=email, is_active=True).first()
+            reset_obj = PasswordResetCode.objects.filter(user=user, is_active=True, code=code).order_by('-created_at').first() if user else None
+            if new_password != confirm_password:
+                messages.error(request, 'Passwords do not match.')
+                step = 'reset'
+            elif not reset_obj:
+                messages.error(request, 'Invalid or expired reset code. Please request a new code.')
+                step = 'email'
+            else:
+                try:
+                    validate_password(new_password, user)
+                    user.set_password(new_password)
+                    user.save(update_fields=['password'])
+                    reset_obj.is_active = False
+                    reset_obj.save(update_fields=['is_active'])
+                    messages.success(request, f'Password changed for {user.username}. You can now sign in.')
+                    return redirect('login')
+                except ValidationError as error:
+                    messages.error(request, ' '.join(error.messages))
+                    step = 'reset'
+
+    return render(request, 'inventory/forgot_password.html', {
+        'auth_page': True,
+        'step': step,
+        'email': email,
+        'code': code,
+        'locked': locked,
+    })

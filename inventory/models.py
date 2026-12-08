@@ -106,3 +106,14 @@ class AuditLog(models.Model):
     record_id = models.CharField(max_length=50, blank=True)
     description = models.TextField(blank=True)
     timestamp = models.DateTimeField(auto_now_add=True)
+
+
+class PasswordResetCode(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='reset_codes')
+    code = models.CharField(max_length=6)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f'{self.user.username} ({self.code})'

@@ -333,3 +333,112 @@ class ReportView(APIView):
         overdue = BorrowingTransaction.objects.filter(status='overdue').count()
         category = list(Equipment.objects.values('category').annotate(total=Count('id')).order_by('-total'))
         return Response({'inventory': inventory, 'utilization_transactions': utilization, 'overdue': overdue, 'category_distribution': category})
+
+
+class ForgotPasswordSendView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        import random
+        from django.contrib.auth import get_user_model
+        from django.core.mail import send_mail
+        from django.conf import settings
+        from .models import PasswordResetCode
+
+        email = (request.data.get('email') or '').strip()
+        if not email:
+            return Response({'detail': 'Email address is required.'}, status=status.HTTP_400_BAD_REQUEST)
+        user = get_user_model().objects.filter(email__iexact=email, is_active=True).first()
+        if not user:
+            return Response({'detail': 'No active account found with that email.'}, status=status.HTTP_404_NOT_FOUND)
+
+        PasswordResetCode.objects.filter(user=user, is_active=True).update(is_active=False)
+        code = f'{random.randint(0, 999999):06d}'
+        PasswordResetCode.objects.create(user=user, code=code)
+        send_mail(
+            'UniEquip Password Reset Code',
+            f'Your UniEquip password reset code is: {code}',
+            getattr(settings, 'DEFAULT_FROM_EMAIL', 'noreply@uniequip.local'),
+            [user.email],
+            fail_silently=True,
+        )
+        return Response({'detail': 'Verification code sent to your email.'}, status=status.HTTP_200_OK)
+
+
+class ForgotPasswordVerifyView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        from django.contrib.auth import get_user_model
+        from .models import PasswordResetCode
+
+        email = (request.data.get('email') or '').strip()
+        code = (request.data.get('code') or '').strip()
+        user = get_user_model().objects.filter(email__iexact=email, is_active=True).first()
+        if not user:
+            return Response({'detail': 'Invalid email or code.', 'locked': False}, status=status.HTTP_400_BAD_REQUEST)
+
+        reset_obj = PasswordResetCode.objects.filter(user=user, is_active=True).order_by('-created_at').first()
+        if not reset_obj:
+            return Response(
+                {'detail': 'No active code. Please send a new code to your email.', 'locked': True},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if reset_obj.code != code:
+            reset_obj.attempts += 1
+            if reset_obj.attempts >= 3:
+                reset_obj.is_active = False
+                reset_obj.save(update_fields=['attempts', 'is_active'])
+                return Response(
+                    {'detail': '3 wrong attempts. This code is now disabled. Please send a new code to your email.', 'locked': True},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            reset_obj.save(update_fields=['attempts'])
+            remaining = 3 - reset_obj.attempts
+            return Response(
+                {'detail': f'Code does not match. {remaining} attempt(s) remaining.', 'locked': False},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        return Response({'detail': 'Code verified.'}, status=status.HTTP_200_OK)
+
+
+class ForgotPasswordResetView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        from django.contrib.auth import get_user_model
+        from django.contrib.auth.password_validation import validate_password
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        from .models import PasswordResetCode
+
+        email = (request.data.get('email') or '').strip()
+        code = (request.data.get('code') or '').strip()
+        new_password = request.data.get('new_password') or ''
+        confirm_password = request.data.get('confirm_password') or ''
+
+        if new_password != confirm_password:
+            return Response({'detail': 'Passwords do not match.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        user = get_user_model().objects.filter(email__iexact=email, is_active=True).first()
+        if not user:
+            return Response({'detail': 'Account not found.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        reset_obj = PasswordResetCode.objects.filter(user=user, is_active=True, code=code).order_by('-created_at').first()
+        if not reset_obj:
+            return Response({'detail': 'Invalid or expired reset code.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            validate_password(new_password, user)
+        except DjangoValidationError as error:
+            return Response({'detail': ' '.join(error.messages)}, status=status.HTTP_400_BAD_REQUEST)
+
+        user.set_password(new_password)
+        user.save(update_fields=['password'])
+        reset_obj.is_active = False
+        reset_obj.save(update_fields=['is_active'])
+        return Response({'detail': f'Password changed successfully for {user.username}.'}, status=status.HTTP_200_OK)

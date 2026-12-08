@@ -175,6 +175,15 @@ class _LoginPageState extends State<LoginPage> {
                         ? null
                         : () => Navigator.push(
                               context,
+                              MaterialPageRoute(builder: (_) => const ForgotPasswordPage()),
+                            ),
+                    child: const Text('Forgot password?'),
+                  ),
+                  TextButton(
+                    onPressed: loading
+                        ? null
+                        : () => Navigator.push(
+                              context,
                               MaterialPageRoute(builder: (_) => const RegisterPage()),
                             ),
                     child: const Text('Create account'),
@@ -424,6 +433,272 @@ class _RegisterPageState extends State<RegisterPage> {
                         ),
                       ],
                     ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+
+class ForgotPasswordPage extends StatefulWidget {
+  const ForgotPasswordPage({super.key});
+
+  @override
+  State<ForgotPasswordPage> createState() => _ForgotPasswordPageState();
+}
+
+class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
+  final emailController = TextEditingController();
+  final codeController = TextEditingController();
+  final newPasswordController = TextEditingController();
+  final confirmPasswordController = TextEditingController();
+
+  int step = 0; // 0 = email, 1 = verify code, 2 = new password
+  bool loading = false;
+  bool locked = false;
+  String? errorMessage;
+
+  @override
+  void dispose() {
+    emailController.dispose();
+    codeController.dispose();
+    newPasswordController.dispose();
+    confirmPasswordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _sendCode() async {
+    final email = emailController.text.trim();
+    if (email.isEmpty || !email.contains('@')) {
+      setState(() => errorMessage = 'Please enter a valid email address.');
+      return;
+    }
+    setState(() {
+      loading = true;
+      errorMessage = null;
+    });
+    try {
+      final response = await ApiClient.post('/auth/forgot-password/send/', {'email': email});
+      if (!mounted) return;
+      setState(() => loading = false);
+      if (response.statusCode == 200) {
+        setState(() {
+          step = 1;
+          locked = false;
+          codeController.clear();
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Verification code sent to your email.')),
+        );
+      } else {
+        setState(() {
+          errorMessage = ApiClient.extractErrorMessage(
+            response.statusCode,
+            response.body,
+            fallback: 'Could not send reset code',
+          );
+        });
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        loading = false;
+        errorMessage = 'Unable to connect to server';
+      });
+    }
+  }
+
+  Future<void> _verifyCode() async {
+    final code = codeController.text.trim();
+    if (code.isEmpty) {
+      setState(() => errorMessage = 'Please enter the verification code.');
+      return;
+    }
+    setState(() {
+      loading = true;
+      errorMessage = null;
+    });
+    try {
+      final response = await ApiClient.post('/auth/forgot-password/verify/', {
+        'email': emailController.text.trim(),
+        'code': code,
+      });
+      if (!mounted) return;
+      setState(() => loading = false);
+      if (response.statusCode == 200) {
+        setState(() => step = 2);
+      } else {
+        final decoded = jsonDecode(response.body);
+        setState(() {
+          locked = decoded is Map && decoded['locked'] == true;
+          errorMessage = ApiClient.extractErrorMessage(
+            response.statusCode,
+            response.body,
+            fallback: 'Code does not match',
+          );
+        });
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        loading = false;
+        errorMessage = 'Unable to connect to server';
+      });
+    }
+  }
+
+  Future<void> _resetPassword() async {
+    final newPass = newPasswordController.text;
+    final confirmPass = confirmPasswordController.text;
+    if (newPass.isEmpty || newPass != confirmPass) {
+      setState(() => errorMessage = 'Passwords do not match.');
+      return;
+    }
+    setState(() {
+      loading = true;
+      errorMessage = null;
+    });
+    try {
+      final response = await ApiClient.post('/auth/forgot-password/reset/', {
+        'email': emailController.text.trim(),
+        'code': codeController.text.trim(),
+        'new_password': newPass,
+        'confirm_password': confirmPass,
+      });
+      if (!mounted) return;
+      setState(() => loading = false);
+      if (response.statusCode == 200) {
+        Navigator.pop(context);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Password changed successfully. Please sign in.')),
+        );
+      } else {
+        setState(() {
+          errorMessage = ApiClient.extractErrorMessage(
+            response.statusCode,
+            response.body,
+            fallback: 'Could not reset password',
+          );
+        });
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        loading = false;
+        errorMessage = 'Unable to connect to server';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Forgot Password')),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        step == 0
+                            ? 'Reset your password'
+                            : step == 1
+                                ? 'Enter verification code'
+                                : 'Create new password',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        step == 0
+                            ? 'Enter your email address to receive a 6-digit reset code.'
+                            : step == 1
+                                ? 'Enter the code sent to ${emailController.text.trim()}.'
+                                : 'Enter and confirm your new password.',
+                        style: const TextStyle(color: AppTheme.textMuted),
+                      ),
+                      const SizedBox(height: 16),
+                      if (step == 0) ...[
+                        TextField(
+                          controller: emailController,
+                          keyboardType: TextInputType.emailAddress,
+                          decoration: const InputDecoration(
+                            labelText: 'Email address',
+                            prefixIcon: Icon(Icons.email_outlined),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        FilledButton(
+                          onPressed: loading ? null : _sendCode,
+                          child: loading
+                              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                              : const Text('Send Code'),
+                        ),
+                      ] else if (step == 1) ...[
+                        TextField(
+                          controller: codeController,
+                          enabled: !locked && !loading,
+                          keyboardType: TextInputType.number,
+                          maxLength: 6,
+                          decoration: const InputDecoration(
+                            labelText: '6-digit code',
+                            prefixIcon: Icon(Icons.pin_outlined),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        FilledButton(
+                          onPressed: (loading || locked) ? null : _verifyCode,
+                          child: loading
+                              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                              : const Text('Verify Code'),
+                        ),
+                        const SizedBox(height: 8),
+                        OutlinedButton(
+                          onPressed: loading ? null : _sendCode,
+                          child: const Text('Send New Code'),
+                        ),
+                      ] else ...[
+                        TextField(
+                          controller: newPasswordController,
+                          obscureText: true,
+                          decoration: const InputDecoration(
+                            labelText: 'New password',
+                            prefixIcon: Icon(Icons.lock_outline),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: confirmPasswordController,
+                          obscureText: true,
+                          decoration: const InputDecoration(
+                            labelText: 'Confirm password',
+                            prefixIcon: Icon(Icons.lock_outline),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        FilledButton(
+                          onPressed: loading ? null : _resetPassword,
+                          child: loading
+                              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                              : const Text('Change Password'),
+                        ),
+                      ],
+                      if (errorMessage != null) ...[
+                        const SizedBox(height: 12),
+                        Text(errorMessage!, style: const TextStyle(color: Color(0xFFB91C1C), fontSize: 13)),
+                      ],
+                    ],
                   ),
                 ),
               ),
