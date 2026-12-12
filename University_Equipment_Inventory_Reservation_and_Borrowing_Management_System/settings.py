@@ -24,10 +24,13 @@ load_dotenv(BASE_DIR / '.env')
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-%&78hn%i8%*#arkwk(zlk2y^8plnx6+_1v(_!&%1vtjxng03(&'
+SECRET_KEY = os.getenv('DJANGO_SECRET_KEY')
+
+if not SECRET_KEY:
+    raise ValueError("DJANGO_SECRET_KEY environment variable is not set.")
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.getenv('DEBUG', 'False').lower() == 'true'
 
 ALLOWED_HOSTS = [
     'localhost',
@@ -37,6 +40,7 @@ ALLOWED_HOSTS = [
     '.ngrok-free.dev',
     '.ngrok.io',
     '.ngrok.app',
+    'uniequip.vercel.app',
 ]
 
 CSRF_TRUSTED_ORIGINS = [
@@ -44,6 +48,7 @@ CSRF_TRUSTED_ORIGINS = [
     'https://*.ngrok-free.dev',
     'https://*.ngrok.io',
     'https://*.ngrok.app',
+    'https://uniequip.vercel.app',
 ]
 
 
