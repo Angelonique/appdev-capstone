@@ -548,6 +548,7 @@ def settings_page(request):
 
 
 def forgot_password_view(request):
+    import logging
     import random
     from django.conf import settings
     from django.core.mail import send_mail
@@ -580,6 +581,7 @@ def forgot_password_view(request):
                         fail_silently=False,
                     )
                 except Exception:
+                    logging.getLogger(__name__).exception('Password reset email delivery failed')
                     sent = 0
                 if sent:
                     PasswordResetCode.objects.filter(user=user, is_active=True).update(is_active=False)

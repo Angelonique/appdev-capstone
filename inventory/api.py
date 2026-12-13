@@ -340,6 +340,7 @@ class ForgotPasswordSendView(APIView):
     permission_classes = [AllowAny]
 
     def post(self, request):
+        import logging
         import random
         from django.contrib.auth import get_user_model
         from django.core.mail import send_mail
@@ -363,6 +364,7 @@ class ForgotPasswordSendView(APIView):
                 fail_silently=False,
             )
         except Exception:
+            logging.getLogger(__name__).exception('Password reset email delivery failed')
             sent = 0
         if not sent:
             return Response(
