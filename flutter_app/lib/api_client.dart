@@ -6,7 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiClient {
-  static const defaultBaseUrl = 'https://nonluminous-cliffier-leann.ngrok-free.dev/api';
+  static const defaultBaseUrl = 'https://uniequip.vercel.app/api';
   static const _envBaseUrl = String.fromEnvironment('API_BASE_URL');
   static const _prefsBaseUrlKey = 'api_base_url';
   static String? _cachedBaseUrl;

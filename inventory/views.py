@@ -570,18 +570,24 @@ def forgot_password_view(request):
             if not user:
                 messages.error(request, 'No active account found with that email.')
             else:
-                PasswordResetCode.objects.filter(user=user, is_active=True).update(is_active=False)
                 generated = f'{random.randint(0, 999999):06d}'
-                PasswordResetCode.objects.create(user=user, code=generated)
-                send_mail(
-                    'UniEquip Password Reset Code',
-                    f'Your UniEquip password reset code is: {generated}',
-                    getattr(settings, 'DEFAULT_FROM_EMAIL', 'noreply@uniequip.local'),
-                    [user.email],
-                    fail_silently=True,
-                )
-                messages.success(request, 'Verification code sent to your email.')
-                step = 'verify'
+                try:
+                    sent = send_mail(
+                        'UniEquip Password Reset Code',
+                        f'Your UniEquip password reset code is: {generated}',
+                        settings.DEFAULT_FROM_EMAIL,
+                        [user.email],
+                        fail_silently=False,
+                    )
+                except Exception:
+                    sent = 0
+                if sent:
+                    PasswordResetCode.objects.filter(user=user, is_active=True).update(is_active=False)
+                    PasswordResetCode.objects.create(user=user, code=generated)
+                    messages.success(request, 'Verification code sent to your email.')
+                    step = 'verify'
+                else:
+                    messages.error(request, 'Could not send the reset code. Email delivery is not configured or is temporarily unavailable.')
 
         elif action_step == 'verify':
             code = request.POST.get('code', '').strip()

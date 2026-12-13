@@ -353,16 +353,24 @@ class ForgotPasswordSendView(APIView):
         if not user:
             return Response({'detail': 'No active account found with that email.'}, status=status.HTTP_404_NOT_FOUND)
 
-        PasswordResetCode.objects.filter(user=user, is_active=True).update(is_active=False)
         code = f'{random.randint(0, 999999):06d}'
+        try:
+            sent = send_mail(
+                'UniEquip Password Reset Code',
+                f'Your UniEquip password reset code is: {code}',
+                settings.DEFAULT_FROM_EMAIL,
+                [user.email],
+                fail_silently=False,
+            )
+        except Exception:
+            sent = 0
+        if not sent:
+            return Response(
+                {'detail': 'Could not send the reset code. Email delivery is not configured or is temporarily unavailable.'},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        PasswordResetCode.objects.filter(user=user, is_active=True).update(is_active=False)
         PasswordResetCode.objects.create(user=user, code=code)
-        send_mail(
-            'UniEquip Password Reset Code',
-            f'Your UniEquip password reset code is: {code}',
-            getattr(settings, 'DEFAULT_FROM_EMAIL', 'noreply@uniequip.local'),
-            [user.email],
-            fail_silently=True,
-        )
         return Response({'detail': 'Verification code sent to your email.'}, status=status.HTTP_200_OK)
 
 

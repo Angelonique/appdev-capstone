@@ -248,7 +248,25 @@ class _EquipmentPageState extends State<EquipmentPage> {
                     ),
                   ),
                 ),
-                if (widget.onTrackRequested != null)
+                if (_isStaff)
+                  FilledButton.icon(
+                    onPressed: () async {
+                      final created = await showAddEquipmentSheet(context);
+                      if (created == true && mounted) {
+                        load();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Equipment added successfully')),
+                        );
+                      }
+                    },
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text('Add Equipment'),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 34),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                    ),
+                  )
+                else if (widget.onTrackRequested != null)
                   TextButton.icon(
                     onPressed: widget.onTrackRequested,
                     icon: const Icon(Icons.track_changes_outlined, size: 18),
@@ -919,6 +937,225 @@ class _DatePickerTile extends StatelessWidget {
           suffixIcon: const Icon(Icons.calendar_today_outlined, size: 18),
         ),
         child: Text(value, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+      ),
+    );
+  }
+}
+
+
+Future<bool?> showAddEquipmentSheet(BuildContext context) {
+  return showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.white,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (_) => const _AddEquipmentSheet(),
+  );
+}
+
+class _AddEquipmentSheet extends StatefulWidget {
+  const _AddEquipmentSheet();
+
+  @override
+  State<_AddEquipmentSheet> createState() => _AddEquipmentSheetState();
+}
+
+class _AddEquipmentSheetState extends State<_AddEquipmentSheet> {
+  final formKey = GlobalKey<FormState>();
+  final assetCodeController = TextEditingController();
+  final nameController = TextEditingController();
+  final categoryController = TextEditingController();
+  final serialController = TextEditingController();
+  final manufacturerController = TextEditingController();
+  final modelController = TextEditingController();
+  final descriptionController = TextEditingController();
+
+  String condition = 'good';
+  String status = 'available';
+  bool submitting = false;
+  String? errorMessage;
+
+  @override
+  void dispose() {
+    assetCodeController.dispose();
+    nameController.dispose();
+    categoryController.dispose();
+    serialController.dispose();
+    manufacturerController.dispose();
+    modelController.dispose();
+    descriptionController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!formKey.currentState!.validate()) return;
+    setState(() {
+      submitting = true;
+      errorMessage = null;
+    });
+    try {
+      final response = await ApiClient.post('/equipment/', {
+        'asset_code': assetCodeController.text.trim(),
+        'name': nameController.text.trim(),
+        'category': categoryController.text.trim(),
+        'serial_number': serialController.text.trim(),
+        'manufacturer': manufacturerController.text.trim(),
+        'model': modelController.text.trim(),
+        'condition': condition,
+        'status': status,
+        'description': descriptionController.text.trim(),
+      });
+      if (!mounted) return;
+      if (response.statusCode == 201) {
+        Navigator.pop(context, true);
+      } else {
+        setState(() {
+          submitting = false;
+          errorMessage = ApiClient.extractErrorMessage(
+            response.statusCode,
+            response.body,
+            fallback: 'Could not add equipment',
+          );
+        });
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        submitting = false;
+        errorMessage = 'Unable to connect to server';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 12, 20, 20 + bottomInset),
+      child: SingleChildScrollView(
+        child: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFCBD5E1),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Add Equipment',
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: assetCodeController,
+                decoration: const InputDecoration(labelText: 'Asset Code *'),
+                validator: (v) => (v == null || v.trim().isEmpty) ? 'Asset code is required' : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: nameController,
+                decoration: const InputDecoration(labelText: 'Equipment Name *'),
+                validator: (v) => (v == null || v.trim().isEmpty) ? 'Equipment name is required' : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: categoryController,
+                decoration: const InputDecoration(labelText: 'Category *'),
+                validator: (v) => (v == null || v.trim().isEmpty) ? 'Category is required' : null,
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: manufacturerController,
+                      decoration: const InputDecoration(labelText: 'Manufacturer'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextFormField(
+                      controller: modelController,
+                      decoration: const InputDecoration(labelText: 'Model'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: serialController,
+                decoration: const InputDecoration(labelText: 'Serial Number'),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      initialValue: condition,
+                      decoration: const InputDecoration(labelText: 'Condition'),
+                      items: kConditionOptions
+                          .map((opt) => DropdownMenuItem(value: opt.$1, child: Text(opt.$2)))
+                          .toList(),
+                      onChanged: submitting ? null : (val) => setState(() => condition = val ?? 'good'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      initialValue: status,
+                      decoration: const InputDecoration(labelText: 'Status'),
+                      items: const [
+                        DropdownMenuItem(value: 'available', child: Text('Available')),
+                        DropdownMenuItem(value: 'reserved', child: Text('Reserved')),
+                        DropdownMenuItem(value: 'borrowed', child: Text('Borrowed')),
+                        DropdownMenuItem(value: 'maintenance', child: Text('Maintenance')),
+                        DropdownMenuItem(value: 'inactive', child: Text('Inactive')),
+                      ],
+                      onChanged: submitting ? null : (val) => setState(() => status = val ?? 'available'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: descriptionController,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'Description',
+                  alignLabelWithHint: true,
+                ),
+              ),
+              if (errorMessage != null) ...[
+                const SizedBox(height: 12),
+                Text(errorMessage!, style: const TextStyle(color: Color(0xFFB91C1C), fontSize: 13)),
+              ],
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: submitting ? null : _submit,
+                icon: const Icon(Icons.save_outlined, size: 18),
+                label: submitting
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      )
+                    : const Text('Save Equipment'),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
